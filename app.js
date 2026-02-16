@@ -1,6 +1,8 @@
 // Sloth Weekly Grove — fully static, offline-first.
 // No external APIs, no keys.
 
+import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "./lz-string.js";
+
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -19,6 +21,7 @@ const els = {
   btnPng: $("btnPng"),
   btnPrint: $("btnPrint"),
   btnShare: $("btnShare"),
+  btnShareMini: $("btnShareMini"),
   btnSave: $("btnSave"),
   btnReset: $("btnReset"),
   btnFit: $("btnFit"),
@@ -104,13 +107,78 @@ function setState(s){
   els.notes.value = safe.notes;
 }
 
-function encodeState(s){
-  // simple, readable, no external libs. Keep URLs reasonable.
-  const json = JSON.stringify(s);
-  const b64 = btoa(unescape(encodeURIComponent(json)));
-  return b64.replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+const SHARE_TOKEN_PREFIX = "z"; // indicates compressed v2 share token
+
+function toShortKeys(s, {mini=false} = {}){
+  // Replace JSON keys with shorter keys to reduce size before compression.
+  // v: version, k: kind (full|mini)
+  const base = {
+    v: 2,
+    k: mini ? "m" : "f",
+    w: s.weekOf || "",
+    t: s.title || "",
+    th: s.theme || "canopy",
+    d: s.density || "roomy",
+  };
+
+  if(mini){
+    // Mini mode intentionally omits large fields.
+    base.top = s.top3 || "";
+    return base;
+  }
+
+  return {
+    ...base,
+    top: s.top3 || "",
+    a: s.appointments || "",
+    m: s.meals || "",
+    h: s.habits || "",
+    n: s.notes || "",
+  };
 }
+
+function fromShortKeys(o){
+  // Convert short-key payload back to full state object.
+  return {
+    weekOf: o.w || "",
+    title: o.t || "",
+    theme: o.th || "canopy",
+    density: (o.d === "compact") ? "compact" : "roomy",
+    top3: o.top || "",
+    appointments: o.a || "",
+    meals: o.m || "",
+    habits: o.h || "",
+    notes: o.n || "",
+  };
+}
+
+function encodeState(s, {mini=false} = {}){
+  // v2: short keys + LZ-based compression, URL-safe.
+  const payload = toShortKeys(s, {mini});
+  const json = JSON.stringify(payload);
+  const compressed = compressToEncodedURIComponent(json);
+  return SHARE_TOKEN_PREFIX + compressed;
+}
+
 function decodeState(token){
+  // Backward compatible:
+  // - v2 tokens: "z" + LZ-compressed JSON with short keys
+  // - v1 tokens: base64url of full JSON
+  if(!token) throw new Error("Empty token");
+
+  if(token.startsWith(SHARE_TOKEN_PREFIX)){
+    const body = token.slice(1);
+    const json = decompressFromEncodedURIComponent(body);
+    if(!json) throw new Error("Failed to decompress token");
+    const obj = JSON.parse(json);
+    // If it doesn't look like v2, still try to interpret as state.
+    if(obj && (obj.v === 2 || obj.w !== undefined || obj.th !== undefined)){
+      return fromShortKeys(obj);
+    }
+    return obj;
+  }
+
+  // v1 legacy
   const padded = token.replace(/-/g,"+").replace(/_/g,"/") + "===".slice((token.length + 3) % 4);
   const json = decodeURIComponent(escape(atob(padded)));
   return JSON.parse(json);
@@ -439,13 +507,22 @@ function render(){
   drawPlanner(state, {ctx, w: els.canvas.width, h: els.canvas.height, scale:1});
 }
 
-function copyShareLink(){
+async function copyShareLink(){
   const state = getState();
-  const token = encodeState(state);
+  const token = encodeState(state, {mini:false});
   const url = new URL(location.href);
   url.hash = "s=" + token;
-  navigator.clipboard.writeText(url.toString());
+  await navigator.clipboard.writeText(url.toString());
   toast("Share link copied");
+}
+
+async function copyMiniShareLink(){
+  const state = getState();
+  const token = encodeState(state, {mini:true});
+  const url = new URL(location.href);
+  url.hash = "s=" + token;
+  await navigator.clipboard.writeText(url.toString());
+  toast("Mini link copied");
 }
 
 function downloadPng(){
@@ -552,6 +629,7 @@ function setup(){
   els.btnPng.addEventListener("click", downloadPng);
   els.btnPrint.addEventListener("click", printCanvas);
   els.btnShare.addEventListener("click", copyShareLink);
+  if(els.btnShareMini) els.btnShareMini.addEventListener("click", copyMiniShareLink);
   els.btnSave.addEventListener("click", () => { saveLocal(); toast("Saved locally"); });
   els.btnReset.addEventListener("click", resetAll);
 
