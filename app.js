@@ -8,6 +8,7 @@ const els = {
   title: $("title"),
   theme: $("theme"),
   density: $("density"),
+  showLines: $("showLines"),
   top3: $("top3"),
   appointments: $("appointments"),
   meals: $("meals"),
@@ -73,7 +74,8 @@ function getState(){
     title: els.title.value || "",
     theme: els.theme.value || "canopy",
     density: els.density.value || "roomy",
-    top3: els.top3.value || "",
+    showLines: !!els.showLines.checked,
+    top3: els.top3.value || "", 
     appointments: els.appointments.value || "",
     meals: els.meals.value || "",
     habits: els.habits.value || "",
@@ -87,6 +89,7 @@ function setState(s){
     title: s.title || "",
     theme: THEMES[s.theme] ? s.theme : "canopy",
     density: (s.density === "compact") ? "compact" : "roomy",
+    showLines: (s.showLines === true),
     top3: s.top3 || "",
     appointments: s.appointments || "",
     meals: s.meals || "",
@@ -97,6 +100,7 @@ function setState(s){
   els.title.value = safe.title;
   els.theme.value = safe.theme;
   els.density.value = safe.density;
+  els.showLines.checked = safe.showLines;
   els.top3.value = safe.top3;
   els.appointments.value = safe.appointments;
   els.meals.value = safe.meals;
@@ -191,6 +195,16 @@ function drawPlanner(state, {ctx, w, h, scale=1}){
   box(ctx, xR, y1, rightW, rTopH, "Meals", theme);
   box(ctx, xR, y1 + rTopH + gap, rightW, rBotH, "Habit Grove", theme);
 
+  // writing lines (optional)
+  if(state.showLines){
+    const opts = { theme, density: state.density };
+    drawWritingLines(ctx, xL, y1, leftW, boxH1, opts);
+    drawWritingLines(ctx, xL, y2, leftW, boxH2, opts);
+    drawWritingLines(ctx, xL, y3, leftW, boxH3, opts);
+    drawWritingLines(ctx, xR, y1, rightW, rTopH, opts);
+    // Intentionally skip Habit Grove (checkbox grid)
+  }
+
   // content
   writeList(ctx, xL, y1, leftW, boxH1, lines(state.top3), {bullet:"leaf", theme, density: state.density});
   writeList(ctx, xL, y2, leftW, boxH2, lines(state.appointments), {bullet:"dot", theme, density: state.density});
@@ -235,6 +249,38 @@ function box(ctx, x, y, w, h, title, theme){
   ctx.beginPath();
   ctx.ellipse(0,0,16,8,0,0,Math.PI*2);
   ctx.fill();
+  ctx.restore();
+}
+
+function drawWritingLines(ctx, x, y, w, h, {theme, density}){
+  // Draw subtle horizontal handwriting lines inside the box content area.
+  // Must stay inside rounded corners and avoid the title band.
+  const r = 18;
+  const padX = 24;
+  const contentTop = y + 62;
+  const contentBottom = y + h - 24;
+  const lineH = (density === "compact") ? 20 : 24;
+
+  ctx.save();
+  // Clip to rounded rect
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+
+  // Lines: very subtle, independent of theme ink.
+  ctx.strokeStyle = "rgba(0,0,0,0.06)";
+  ctx.lineWidth = 1;
+
+  const x1 = x + padX;
+  const x2 = x + w - padX;
+
+  // Start a bit below the content top so bullets/text sit nicely above the first line.
+  for(let yy = contentTop + lineH; yy < contentBottom; yy += lineH){
+    ctx.beginPath();
+    ctx.moveTo(x1, yy);
+    ctx.lineTo(x2, yy);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -547,8 +593,11 @@ function setup(){
   }
 
   // events
-  const inputs = [els.weekOf, els.title, els.theme, els.density, els.top3, els.appointments, els.meals, els.habits, els.notes];
-  inputs.forEach(el => el.addEventListener("input", () => { saveLocal(); render(); }));
+  const inputs = [els.weekOf, els.title, els.theme, els.density, els.showLines, els.top3, els.appointments, els.meals, els.habits, els.notes];
+  inputs.forEach(el => {
+    const ev = (el && el.type === "checkbox") ? "change" : "input";
+    el.addEventListener(ev, () => { saveLocal(); render(); });
+  });
   els.btnPng.addEventListener("click", downloadPng);
   els.btnPrint.addEventListener("click", printCanvas);
   els.btnShare.addEventListener("click", copyShareLink);
