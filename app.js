@@ -8,6 +8,7 @@ const els = {
   title: $("title"),
   theme: $("theme"),
   density: $("density"),
+  paperSize: $("paperSize"),
   top3: $("top3"),
   appointments: $("appointments"),
   meals: $("meals"),
@@ -26,6 +27,7 @@ const els = {
   btnZoom2: $("btnZoom2"),
   slothTip: $("slothTip"),
   btnInstall: $("btnInstall"),
+  previewMeta: $("previewMeta"),
 };
 
 const STORAGE_KEY = "sloth-weekly-grove:v1";
@@ -35,6 +37,11 @@ const THEMES = {
   moss: { ink: "#14221b", accent: "#4c8a73", accent2: "#6d88c8", paper: "#f4f6f2", leaf: "#4c8a73" },
   sunset: { ink: "#221b1b", accent: "#a84b35", accent2: "#2c6e91", paper: "#f7f1ec", leaf: "#a84b35" },
   midnight: { ink: "#0d1322", accent: "#5d7cff", accent2: "#18b48d", paper: "#eef2ff", leaf: "#5d7cff" },
+};
+
+const PAPER_SIZES = {
+  a4: { label: "A4", w: 1240, h: 1754 },
+  letter: { label: "US Letter", w: 1275, h: 1650 },
 };
 
 const SLOTH_TIPS = [
@@ -73,6 +80,7 @@ function getState(){
     title: els.title.value || "",
     theme: els.theme.value || "canopy",
     density: els.density.value || "roomy",
+    paperSize: els.paperSize.value || "a4",
     top3: els.top3.value || "",
     appointments: els.appointments.value || "",
     meals: els.meals.value || "",
@@ -87,6 +95,7 @@ function setState(s){
     title: s.title || "",
     theme: THEMES[s.theme] ? s.theme : "canopy",
     density: (s.density === "compact") ? "compact" : "roomy",
+    paperSize: PAPER_SIZES[s.paperSize] ? s.paperSize : "a4",
     top3: s.top3 || "",
     appointments: s.appointments || "",
     meals: s.meals || "",
@@ -97,6 +106,7 @@ function setState(s){
   els.title.value = safe.title;
   els.theme.value = safe.theme;
   els.density.value = safe.density;
+  els.paperSize.value = safe.paperSize;
   els.top3.value = safe.top3;
   els.appointments.value = safe.appointments;
   els.meals.value = safe.meals;
@@ -433,8 +443,25 @@ function drawTinySloth(ctx, x, y, size, theme){
   ctx.restore();
 }
 
+function getPaperSpec(paperSize){
+  return PAPER_SIZES[paperSize] || PAPER_SIZES.a4;
+}
+
+function applyPaperSize(state){
+  const spec = getPaperSpec(state.paperSize);
+
+  // Only touch intrinsic canvas size if needed (changing width/height clears the bitmap).
+  if(els.canvas.width !== spec.w) els.canvas.width = spec.w;
+  if(els.canvas.height !== spec.h) els.canvas.height = spec.h;
+
+  if(els.previewMeta){
+    els.previewMeta.textContent = `${spec.label} preview (${spec.w}×${spec.h}). Export PNG then print at 100% scale.`;
+  }
+}
+
 function render(){
   const state = getState();
+  applyPaperSize(state);
   const ctx = els.canvas.getContext("2d");
   drawPlanner(state, {ctx, w: els.canvas.width, h: els.canvas.height, scale:1});
 }
@@ -462,7 +489,8 @@ function downloadPng(){
     if(!blob) return;
     const a = document.createElement("a");
     const safeDate = state.weekOf ? state.weekOf : "week";
-    a.download = `sloth-weekly-grove_${safeDate}.png`;
+    const paper = state.paperSize || "a4";
+    a.download = `sloth-weekly-grove_${safeDate}_${paper}.png`;
     a.href = URL.createObjectURL(blob);
     document.body.appendChild(a);
     a.click();
@@ -484,6 +512,7 @@ function resetAll(){
     title: "",
     theme: "canopy",
     density: "roomy",
+    paperSize: "a4",
     top3: "1)\n2)\n3)",
     appointments: "",
     meals: "",
@@ -496,14 +525,17 @@ function resetAll(){
 }
 
 function zoom(n){
-  els.canvas.style.width = `${Math.round(1240*n)}px`;
-  els.canvas.style.height = `${Math.round(1754*n)}px`;
+  const baseW = els.canvas.width || 1240;
+  const baseH = els.canvas.height || 1754;
+  els.canvas.style.width = `${Math.round(baseW*n)}px`;
+  els.canvas.style.height = `${Math.round(baseH*n)}px`;
 }
 
 function fit(){
   // Fit to wrap width (minus padding)
+  const baseW = els.canvas.width || 1240;
   const wrapW = els.canvasWrap.clientWidth - 40;
-  const n = Math.min(1.2, Math.max(0.55, wrapW / 1240));
+  const n = Math.min(1.2, Math.max(0.55, wrapW / baseW));
   zoom(n);
 }
 
@@ -547,8 +579,10 @@ function setup(){
   }
 
   // events
-  const inputs = [els.weekOf, els.title, els.theme, els.density, els.top3, els.appointments, els.meals, els.habits, els.notes];
+  const inputs = [els.weekOf, els.title, els.theme, els.density, els.paperSize, els.top3, els.appointments, els.meals, els.habits, els.notes];
   inputs.forEach(el => el.addEventListener("input", () => { saveLocal(); render(); }));
+  // Paper size changes affect the canvas aspect; refit after resize.
+  els.paperSize.addEventListener("input", () => { fit(); });
   els.btnPng.addEventListener("click", downloadPng);
   els.btnPrint.addEventListener("click", printCanvas);
   els.btnShare.addEventListener("click", copyShareLink);
@@ -560,8 +594,8 @@ function setup(){
   els.btnZoom2.addEventListener("click", () => zoom(1.4));
 
   // initial sizing
-  fit();
   render();
+  fit();
 
   // pwa
   if("serviceWorker" in navigator){
