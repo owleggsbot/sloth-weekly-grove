@@ -127,6 +127,20 @@
         </div>
       </div>
 
+      <div class="sticker-bar" aria-label="Stickers">
+        <div class="sticker-bar__left">
+          <button id="btnStickerMode" class="btn btn-ghost" aria-pressed="false" title="Toggle sticker placement mode">Place stickers: Off</button>
+          <button id="btnStickerUndo" class="btn btn-ghost" title="Undo last sticker">Undo</button>
+          <button id="btnStickerClear" class="btn btn-ghost" title="Remove all stickers">Clear</button>
+        </div>
+        <div class="sticker-bar__right" role="group" aria-label="Sticker picker">
+          <button class="sticker-pick" data-sticker="leaf" title="Leaf">🍃</button>
+          <button class="sticker-pick" data-sticker="star" title="Star">⭐</button>
+          <button class="sticker-pick" data-sticker="banana" title="Banana">🍌</button>
+          <button class="sticker-pick" data-sticker="sloth" title="Sloth">🦥</button>
+        </div>
+      </div>
+
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="planner" width="1240" height="1754" aria-label="Planner preview"></canvas>
       </div>

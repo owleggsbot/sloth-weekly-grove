@@ -115,6 +115,41 @@ input:focus, select:focus, textarea:focus{ border-color: rgba(127,227,168,0.55);
 .preview-head h2{ margin:0; font-size:14px; letter-spacing:0.4px; text-transform:uppercase; color:rgba(233,242,235,0.92); }
 .preview-actions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 
+.sticker-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap: 12px;
+  margin: 10px 0 10px;
+  padding: 10px;
+  border: 1px solid rgba(233,242,235,0.14);
+  border-radius: 16px;
+  background: rgba(0,0,0,0.10);
+}
+.sticker-bar__left,
+.sticker-bar__right{
+  display:flex;
+  align-items:center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sticker-pick{
+  width: 40px;
+  height: 36px;
+  border-radius: 14px;
+  border: 1px solid rgba(233,242,235,0.18);
+  background: rgba(255,255,255,0.06);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+.sticker-pick:hover{ background: rgba(255,255,255,0.10); border-color: rgba(233,242,235,0.32); }
+.sticker-pick.is-active{
+  outline: 2px solid rgba(127,227,168,0.42);
+  border-color: rgba(127,227,168,0.55);
+}
+
 .canvas-wrap{
   margin-top:12px;
   border-radius: 18px;
@@ -168,7 +203,7 @@ canvas#planner{
 
 @media print{
   body{ background:white; color:black; }
-  .topbar,.panel,.preview-head,.tiny,.toast{ display:none !important; }
+  .topbar,.panel,.preview-head,.sticker-bar,.tiny,.toast{ display:none !important; }
   .preview{ border:none; box-shadow:none; padding:0; }
   .canvas-wrap{ border:none; background:transparent; padding:0; }
   canvas#planner{ box-shadow:none; margin:0; width:100%; height:auto; }

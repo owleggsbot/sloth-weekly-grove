@@ -26,9 +26,23 @@ const els = {
   btnZoom2: $("btnZoom2"),
   slothTip: $("slothTip"),
   btnInstall: $("btnInstall"),
+
+  // stickers
+  btnStickerMode: $("btnStickerMode"),
+  btnStickerUndo: $("btnStickerUndo"),
+  btnStickerClear: $("btnStickerClear"),
 };
 
 const STORAGE_KEY = "sloth-weekly-grove:v1";
+
+const STICKER_LIMIT = 60;
+const STICKER_TYPES = ["leaf","star","banana","sloth"]; // keep stable for share links
+
+const stickerState = {
+  mode: false,
+  selected: "leaf",
+  stickers: [],
+};
 
 const THEMES = {
   canopy: { ink: "#1b2a1f", accent: "#2e7d4d", accent2: "#d28b2a", paper: "#f6f7f2", leaf: "#2e7d4d" },
@@ -67,6 +81,14 @@ function fmtDate(iso){
   return fmt.format(d);
 }
 
+function clamp(n, a, b){
+  if(Number.isNaN(n)) return a;
+  return Math.min(b, Math.max(a, n));
+}
+function clamp01(n){
+  return clamp(n, 0, 1);
+}
+
 function getState(){
   return {
     weekOf: els.weekOf.value || "",
@@ -78,6 +100,9 @@ function getState(){
     meals: els.meals.value || "",
     habits: els.habits.value || "",
     notes: els.notes.value || "",
+
+    // stickers are part of the shareable state
+    stickers: Array.isArray(stickerState.stickers) ? stickerState.stickers : [],
   };
 }
 
@@ -92,6 +117,8 @@ function setState(s){
     meals: s.meals || "",
     habits: s.habits || "",
     notes: s.notes || "",
+
+    stickers: Array.isArray(s.stickers) ? s.stickers : [],
   };
   els.weekOf.value = safe.weekOf;
   els.title.value = safe.title;
@@ -102,6 +129,18 @@ function setState(s){
   els.meals.value = safe.meals;
   els.habits.value = safe.habits;
   els.notes.value = safe.notes;
+
+  // stickers
+  stickerState.stickers = safe.stickers
+    .filter(st => STICKER_TYPES.includes(st?.t))
+    .slice(0, STICKER_LIMIT)
+    .map(st => ({
+      t: st.t,
+      x: clamp01(Number(st.x)),
+      y: clamp01(Number(st.y)),
+      s: clamp(Number(st.s), 0.35, 2.2),
+      r: clamp(Number(st.r), -Math.PI, Math.PI),
+    }));
 }
 
 function encodeState(s){
@@ -124,86 +163,6 @@ function loadLocal(){
   const raw = localStorage.getItem(STORAGE_KEY);
   if(!raw) return null;
   try{ return JSON.parse(raw); }catch{ return null; }
-}
-
-function drawPlanner(state, {ctx, w, h, scale=1}){
-  const theme = THEMES[state.theme] || THEMES.canopy;
-
-  // base
-  ctx.save();
-  ctx.scale(scale, scale);
-  ctx.clearRect(0,0,w,h);
-  ctx.fillStyle = theme.paper;
-  ctx.fillRect(0,0,w,h);
-
-  const pad = 54;
-  const headerH = 150;
-  const gap = (state.density === "compact") ? 18 : 26;
-
-  // decorative gradient top
-  const g = ctx.createLinearGradient(0,0,0,headerH);
-  g.addColorStop(0, "rgba(46,125,77,0.10)");
-  g.addColorStop(1, "rgba(46,125,77,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0,0,w,headerH);
-
-  // header text
-  ctx.fillStyle = theme.ink;
-  ctx.font = "700 34px ui-sans-serif, system-ui";
-  ctx.fillText(state.title?.trim() || "Weekly Grove Plan", pad, 64);
-
-  const weekLabel = state.weekOf ? `Week of ${fmtDate(state.weekOf)}` : "";
-  ctx.font = "500 16px ui-sans-serif, system-ui";
-  ctx.fillStyle = "rgba(0,0,0,0.62)";
-  if(weekLabel) ctx.fillText(weekLabel, pad, 92);
-
-  // sloth stamp
-  const stampX = w - pad - 240;
-  const stampY = 28;
-  drawSlothStamp(ctx, stampX, stampY, 230, 105, theme);
-
-  // grid layout
-  const y0 = headerH;
-  const usableH = h - y0 - pad;
-  const usableW = w - pad*2;
-
-  const leftW = Math.round(usableW*0.56);
-  const rightW = usableW - leftW - gap;
-
-  const boxH1 = Math.round(usableH*0.34);
-  const boxH2 = Math.round(usableH*0.36);
-  const boxH3 = usableH - boxH1 - boxH2 - gap*2;
-
-  // boxes
-  const xL = pad;
-  const xR = pad + leftW + gap;
-  const y1 = y0;
-  const y2 = y0 + boxH1 + gap;
-  const y3 = y2 + boxH2 + gap;
-
-  box(ctx, xL, y1, leftW, boxH1, "Top 3", theme);
-  box(ctx, xL, y2, leftW, boxH2, "Appointments", theme);
-  box(ctx, xL, y3, leftW, boxH3, "Notes", theme);
-
-  const rTopH = Math.round(usableH*0.52);
-  const rBotH = usableH - rTopH - gap;
-
-  box(ctx, xR, y1, rightW, rTopH, "Meals", theme);
-  box(ctx, xR, y1 + rTopH + gap, rightW, rBotH, "Habit Grove", theme);
-
-  // content
-  writeList(ctx, xL, y1, leftW, boxH1, lines(state.top3), {bullet:"leaf", theme, density: state.density});
-  writeList(ctx, xL, y2, leftW, boxH2, lines(state.appointments), {bullet:"dot", theme, density: state.density});
-  writeParagraph(ctx, xL, y3, leftW, boxH3, state.notes || "", theme, state.density);
-  writeList(ctx, xR, y1, rightW, rTopH, lines(state.meals), {bullet:"dot", theme, density: state.density});
-  writeCheckboxList(ctx, xR, y1 + rTopH + gap, rightW, rBotH, lines(state.habits), theme, state.density);
-
-  // footer
-  ctx.fillStyle = "rgba(0,0,0,0.38)";
-  ctx.font = "500 12px ui-sans-serif, system-ui";
-  ctx.fillText("Sloth Weekly Grove • offline planner • owleggsbot.github.io", pad, h - 22);
-
-  ctx.restore();
 }
 
 function box(ctx, x, y, w, h, title, theme){
@@ -433,6 +392,192 @@ function drawTinySloth(ctx, x, y, size, theme){
   ctx.restore();
 }
 
+function drawStickers(ctx, w, h, theme, stickers){
+  if(!Array.isArray(stickers) || stickers.length === 0) return;
+  const max = Math.min(STICKER_LIMIT, stickers.length);
+  for(let i=0; i<max; i++){
+    const st = stickers[i];
+    const x = clamp01(Number(st.x)) * w;
+    const y = clamp01(Number(st.y)) * h;
+    const scale = clamp(Number(st.s), 0.35, 2.2);
+    const rot = clamp(Number(st.r), -Math.PI, Math.PI);
+    drawSticker(ctx, x, y, st.t, {scale, rot, theme});
+  }
+}
+
+function drawSticker(ctx, x, y, type, {scale=1, rot=0, theme}){
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(scale, scale);
+
+  // A sticker is roughly a 48px icon in planner coordinates.
+  const size = 48;
+
+  // soft shadow to feel "stamped"
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(2, 3, size*0.34, size*0.22, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  if(type === "leaf"){
+    const c = theme.leaf || theme.accent;
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size*0.34, size*0.22, -0.55, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-size*0.22, 0);
+    ctx.quadraticCurveTo(0, -size*0.10, size*0.22, -size*0.02);
+    ctx.stroke();
+  }else if(type === "star"){
+    ctx.fillStyle = "#f6c549";
+    starPath(ctx, 0, 0, size*0.26, size*0.12, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.08)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }else if(type === "banana"){
+    ctx.fillStyle = "#ffd75a";
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 6, size*0.26, -0.15*Math.PI, 1.05*Math.PI, false);
+    ctx.arc(0, 6, size*0.16, 1.05*Math.PI, -0.15*Math.PI, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.fillRect(size*0.20, -1, 4, 6);
+  }else if(type === "sloth"){
+    // tiny sloth head + body blob
+    ctx.fillStyle = "rgba(95,72,56,0.95)";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, size*0.22, size*0.18, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.beginPath();
+    ctx.ellipse(0, -8, size*0.22, size*0.18, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.beginPath();
+    ctx.arc(-6, -10, 2.4, 0, Math.PI*2);
+    ctx.arc(6, -10, 2.4, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(0,0,0,0.38)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -6, 6, 0.1*Math.PI, 0.9*Math.PI);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function starPath(ctx, x, y, rOuter, rInner, points){
+  const step = Math.PI / points;
+  ctx.beginPath();
+  for(let i=0; i<points*2; i++){
+    const r = (i % 2 === 0) ? rOuter : rInner;
+    const a = i * step - Math.PI/2;
+    const px = x + Math.cos(a)*r;
+    const py = y + Math.sin(a)*r;
+    if(i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function drawPlanner(state, {ctx, w, h, scale=1}){
+  const theme = THEMES[state.theme] || THEMES.canopy;
+
+  // base
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = theme.paper;
+  ctx.fillRect(0,0,w,h);
+
+  const pad = 54;
+  const headerH = 150;
+  const gap = (state.density === "compact") ? 18 : 26;
+
+  // decorative gradient top
+  const g = ctx.createLinearGradient(0,0,0,headerH);
+  g.addColorStop(0, "rgba(46,125,77,0.10)");
+  g.addColorStop(1, "rgba(46,125,77,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,w,headerH);
+
+  // header text
+  ctx.fillStyle = theme.ink;
+  ctx.font = "700 34px ui-sans-serif, system-ui";
+  ctx.fillText(state.title?.trim() || "Weekly Grove Plan", pad, 64);
+
+  const weekLabel = state.weekOf ? `Week of ${fmtDate(state.weekOf)}` : "";
+  ctx.font = "500 16px ui-sans-serif, system-ui";
+  ctx.fillStyle = "rgba(0,0,0,0.62)";
+  if(weekLabel) ctx.fillText(weekLabel, pad, 92);
+
+  // sloth stamp
+  const stampX = w - pad - 240;
+  const stampY = 28;
+  drawSlothStamp(ctx, stampX, stampY, 230, 105, theme);
+
+  // grid layout
+  const y0 = headerH;
+  const usableH = h - y0 - pad;
+  const usableW = w - pad*2;
+
+  const leftW = Math.round(usableW*0.56);
+  const rightW = usableW - leftW - gap;
+
+  const boxH1 = Math.round(usableH*0.34);
+  const boxH2 = Math.round(usableH*0.36);
+  const boxH3 = usableH - boxH1 - boxH2 - gap*2;
+
+  // boxes
+  const xL = pad;
+  const xR = pad + leftW + gap;
+  const y1 = y0;
+  const y2 = y0 + boxH1 + gap;
+  const y3 = y2 + boxH2 + gap;
+
+  box(ctx, xL, y1, leftW, boxH1, "Top 3", theme);
+  box(ctx, xL, y2, leftW, boxH2, "Appointments", theme);
+  box(ctx, xL, y3, leftW, boxH3, "Notes", theme);
+
+  const rTopH = Math.round(usableH*0.52);
+  const rBotH = usableH - rTopH - gap;
+
+  box(ctx, xR, y1, rightW, rTopH, "Meals", theme);
+  box(ctx, xR, y1 + rTopH + gap, rightW, rBotH, "Habit Grove", theme);
+
+  // content
+  writeList(ctx, xL, y1, leftW, boxH1, lines(state.top3), {bullet:"leaf", theme, density: state.density});
+  writeList(ctx, xL, y2, leftW, boxH2, lines(state.appointments), {bullet:"dot", theme, density: state.density});
+  writeParagraph(ctx, xL, y3, leftW, boxH3, state.notes || "", theme, state.density);
+  writeList(ctx, xR, y1, rightW, rTopH, lines(state.meals), {bullet:"dot", theme, density: state.density});
+  writeCheckboxList(ctx, xR, y1 + rTopH + gap, rightW, rBotH, lines(state.habits), theme, state.density);
+
+  // footer
+  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.font = "500 12px ui-sans-serif, system-ui";
+  ctx.fillText("Sloth Weekly Grove • offline planner • owleggsbot.github.io", pad, h - 22);
+
+  // stickers go on top of everything
+  drawStickers(ctx, w, h, theme, state.stickers);
+
+  ctx.restore();
+}
+
 function render(){
   const state = getState();
   const ctx = els.canvas.getContext("2d");
@@ -489,6 +634,7 @@ function resetAll(){
     meals: "",
     habits: "Water\nMove a little\nOne tiny tidy",
     notes: "",
+    stickers: [],
   });
   saveLocal();
   render();
@@ -558,6 +704,95 @@ function setup(){
   els.btnFit.addEventListener("click", () => { fit(); toast("Fit"); });
   els.btnZoom1.addEventListener("click", () => zoom(1));
   els.btnZoom2.addEventListener("click", () => zoom(1.4));
+
+  // stickers
+  const stickerBtns = Array.from(document.querySelectorAll(".sticker-pick"));
+
+  function stickerChanged(msg){
+    saveLocal();
+    render();
+    if(msg) toast(msg);
+  }
+
+  function updateStickerUI(){
+    if(els.btnStickerMode){
+      els.btnStickerMode.setAttribute("aria-pressed", stickerState.mode ? "true" : "false");
+      els.btnStickerMode.textContent = `Place stickers: ${stickerState.mode ? "On" : "Off"}`;
+    }
+    stickerBtns.forEach(b => {
+      const t = b.getAttribute("data-sticker");
+      b.classList.toggle("is-active", t === stickerState.selected);
+    });
+    if(els.btnStickerUndo) els.btnStickerUndo.disabled = stickerState.stickers.length === 0;
+    if(els.btnStickerClear) els.btnStickerClear.disabled = stickerState.stickers.length === 0;
+  }
+
+  function selectSticker(t){
+    if(!STICKER_TYPES.includes(t)) return;
+    stickerState.selected = t;
+    updateStickerUI();
+  }
+
+  function setStickerMode(on){
+    stickerState.mode = !!on;
+    updateStickerUI();
+    toast(stickerState.mode ? "Sticker mode on: tap to place" : "Sticker mode off");
+  }
+
+  function canvasPointToRel(ev){
+    const rect = els.canvas.getBoundingClientRect();
+    const clientX = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+    const clientY = (ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ev.clientY;
+    const x = (clientX - rect.left) / rect.width;
+    const y = (clientY - rect.top) / rect.height;
+    return {x: clamp01(x), y: clamp01(y)};
+  }
+
+  function placeSticker(rel){
+    if(stickerState.stickers.length >= STICKER_LIMIT){
+      toast(`Sticker limit reached (${STICKER_LIMIT})`);
+      return;
+    }
+    const baseRot = { leaf:-0.55, star:0, banana:0.25, sloth:0 }[stickerState.selected] ?? 0;
+    stickerState.stickers.push({
+      t: stickerState.selected,
+      x: clamp01(rel.x),
+      y: clamp01(rel.y),
+      s: 1,
+      r: baseRot,
+    });
+    stickerChanged();
+  }
+
+  if(els.btnStickerMode){
+    els.btnStickerMode.addEventListener("click", () => setStickerMode(!stickerState.mode));
+  }
+  if(els.btnStickerUndo){
+    els.btnStickerUndo.addEventListener("click", () => {
+      stickerState.stickers.pop();
+      stickerChanged("Undone");
+      updateStickerUI();
+    });
+  }
+  if(els.btnStickerClear){
+    els.btnStickerClear.addEventListener("click", () => {
+      if(!confirm("Clear all stickers?")) return;
+      stickerState.stickers = [];
+      stickerChanged("Stickers cleared");
+      updateStickerUI();
+    });
+  }
+  stickerBtns.forEach(b => b.addEventListener("click", () => selectSticker(b.getAttribute("data-sticker"))));
+
+  // place on click/tap
+  els.canvas.addEventListener("pointerdown", (ev) => {
+    if(!stickerState.mode) return;
+    ev.preventDefault();
+    placeSticker(canvasPointToRel(ev));
+    updateStickerUI();
+  });
+
+  updateStickerUI();
 
   // initial sizing
   fit();
