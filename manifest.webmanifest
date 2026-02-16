@@ -1,0 +1,12 @@
+{
+  "name": "Sloth Weekly Grove",
+  "short_name": "Weekly Grove",
+  "description": "Offline-first sloth-themed weekly planner generator. Print or export PNG.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1711",
+  "theme_color": "#1f3a2a",
+  "icons": [
+    {"src": "./assets/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

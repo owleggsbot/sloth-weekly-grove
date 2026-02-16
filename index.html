@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#1f3a2a" />
+  <title>Sloth Weekly Grove — printable weekly planner</title>
+  <meta name="description" content="A cozy, offline-first sloth-themed weekly planner generator. Customize sections, then print or export a PNG." />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+
+  <meta property="og:title" content="Sloth Weekly Grove" />
+  <meta property="og:description" content="Generate a sloth-cozy printable weekly planner. Offline-first. Export PNG." />
+  <meta property="og:type" content="website" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🦥</span>
+      <div>
+        <h1>Sloth Weekly Grove</h1>
+        <p class="tagline">Make a gentle weekly plan at sloth speed. Print it. Export it. Keep it offline.</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnShare" class="btn">Copy share link</button>
+      <button id="btnSave" class="btn">Save locally</button>
+      <button id="btnReset" class="btn btn-ghost">Reset</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <h2>Setup</h2>
+
+      <div class="field">
+        <label for="weekOf">Week of</label>
+        <input id="weekOf" type="date" />
+        <div class="hint">Optional. Shows in the planner header.</div>
+      </div>
+
+      <div class="field">
+        <label for="title">Planner title</label>
+        <input id="title" type="text" placeholder="e.g., Slow & steady week" maxlength="50" />
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <label for="theme">Theme</label>
+          <select id="theme">
+            <option value="canopy">Canopy Green</option>
+            <option value="moss">Moss & Mist</option>
+            <option value="sunset">Sunset Fern</option>
+            <option value="midnight">Midnight Jungle</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="density">Density</label>
+          <select id="density">
+            <option value="roomy">Roomy</option>
+            <option value="compact">Compact</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="details" open>
+        <summary>Sections</summary>
+
+        <div class="field">
+          <label for="top3">Top 3 (one per line)</label>
+          <textarea id="top3" rows="3" placeholder="1) …\n2) …\n3) …"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="appointments">Appointments / time blocks (one per line)</label>
+          <textarea id="appointments" rows="4" placeholder="Mon 10:00 — …\nTue — …"></textarea>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="meals">Meals (one per line)</label>
+            <textarea id="meals" rows="4" placeholder="Mon — …\nTue — …"></textarea>
+          </div>
+          <div class="field">
+            <label for="habits">Habit checkboxes (one per line)</label>
+            <textarea id="habits" rows="4" placeholder="Water\nWalk\nStretch"></textarea>
+            <div class="hint">Printed as checkboxes. (No accounts; your printed sheet is the record.)</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="notes">Notes</label>
+          <textarea id="notes" rows="4" placeholder="Gentle reminders…"></textarea>
+        </div>
+      </details>
+
+      <div class="divider"></div>
+
+      <h2>Export</h2>
+      <div class="actions">
+        <button id="btnPng" class="btn btn-primary">Download PNG</button>
+        <button id="btnPrint" class="btn">Print</button>
+      </div>
+      <p class="hint">Export is generated on-device. Works offline once loaded.</p>
+
+      <div class="divider"></div>
+
+      <h2>Sloth tip</h2>
+      <p class="hint" id="slothTip"></p>
+
+      <footer class="foot">
+        <a href="https://github.com/owleggsbot/sloth-weekly-grove" target="_blank" rel="noreferrer">GitHub</a>
+        <span>•</span>
+        <a href="#" id="btnInstall" class="muted" hidden>Install app</a>
+      </footer>
+    </section>
+
+    <section class="preview">
+      <div class="preview-head">
+        <h2>Preview</h2>
+        <div class="preview-actions">
+          <button id="btnFit" class="btn btn-ghost">Fit</button>
+          <button id="btnZoom1" class="btn btn-ghost">100%</button>
+          <button id="btnZoom2" class="btn btn-ghost">140%</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="planner" width="1240" height="1754" aria-label="Planner preview"></canvas>
+      </div>
+
+      <div class="tiny muted">
+        A4-ish preview (1240×1754). For best print quality, export PNG then print the image.
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
