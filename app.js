@@ -8,8 +8,10 @@ const els = {
   title: $("title"),
   theme: $("theme"),
   density: $("density"),
+  layoutMode: $("layoutMode"),
   top3: $("top3"),
   appointments: $("appointments"),
+  weekdayEntries: $("weekdayEntries"),
   meals: $("meals"),
   habits: $("habits"),
   notes: $("notes"),
@@ -73,8 +75,10 @@ function getState(){
     title: els.title.value || "",
     theme: els.theme.value || "canopy",
     density: els.density.value || "roomy",
+    layout: els.layoutMode?.value || "sections",
     top3: els.top3.value || "",
     appointments: els.appointments.value || "",
+    weekdayEntries: els.weekdayEntries.value || "",
     meals: els.meals.value || "",
     habits: els.habits.value || "",
     notes: els.notes.value || "",
@@ -87,8 +91,10 @@ function setState(s){
     title: s.title || "",
     theme: THEMES[s.theme] ? s.theme : "canopy",
     density: (s.density === "compact") ? "compact" : "roomy",
+    layout: (s.layout === "weekday") ? "weekday" : "sections",
     top3: s.top3 || "",
     appointments: s.appointments || "",
+    weekdayEntries: s.weekdayEntries || "",
     meals: s.meals || "",
     habits: s.habits || "",
     notes: s.notes || "",
@@ -97,8 +103,10 @@ function setState(s){
   els.title.value = safe.title;
   els.theme.value = safe.theme;
   els.density.value = safe.density;
+  els.layoutMode.value = safe.layout;
   els.top3.value = safe.top3;
   els.appointments.value = safe.appointments;
+  els.weekdayEntries.value = safe.weekdayEntries;
   els.meals.value = safe.meals;
   els.habits.value = safe.habits;
   els.notes.value = safe.notes;
@@ -126,7 +134,12 @@ function loadLocal(){
   try{ return JSON.parse(raw); }catch{ return null; }
 }
 
-function drawPlanner(state, {ctx, w, h, scale=1}){
+function drawPlanner(state, opts){
+  if(state.layout === "weekday") return drawPlannerWeekdayGrid(state, opts);
+  return drawPlannerSections(state, opts);
+}
+
+function drawPlannerSections(state, {ctx, w, h, scale=1}){
   const theme = THEMES[state.theme] || THEMES.canopy;
 
   // base
@@ -197,6 +210,187 @@ function drawPlanner(state, {ctx, w, h, scale=1}){
   writeParagraph(ctx, xL, y3, leftW, boxH3, state.notes || "", theme, state.density);
   writeList(ctx, xR, y1, rightW, rTopH, lines(state.meals), {bullet:"dot", theme, density: state.density});
   writeCheckboxList(ctx, xR, y1 + rTopH + gap, rightW, rBotH, lines(state.habits), theme, state.density);
+
+  // footer
+  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.font = "500 12px ui-sans-serif, system-ui";
+  ctx.fillText("Sloth Weekly Grove • offline planner • owleggsbot.github.io", pad, h - 22);
+
+  ctx.restore();
+}
+
+function parseWeekdayEntries(text){
+  const map = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [], other: [] };
+  const dayRe = /^(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b\s*[:\-–—]?\s*/i;
+  for(const raw of lines(text)){
+    const m = raw.match(dayRe);
+    if(!m){
+      map.other.push(raw);
+      continue;
+    }
+    const key = m[1].toLowerCase();
+    const norm =
+      key.startsWith("mon") ? "mon" :
+      key.startsWith("tue") ? "tue" :
+      key.startsWith("wed") ? "wed" :
+      key.startsWith("thu") ? "thu" :
+      key.startsWith("fri") ? "fri" :
+      key.startsWith("sat") ? "sat" :
+      "sun";
+    const rest = raw.replace(dayRe, "").trim();
+    if(rest) map[norm].push(rest);
+  }
+  return map;
+}
+
+function drawWeekdayColumn(ctx, {x, y, w, h, label, items, theme, density}){
+  const r = 16;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.08)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // label band
+  ctx.fillStyle = theme.accent;
+  roundRect(ctx, x+10, y+10, w-20, 30, 12);
+  ctx.globalAlpha = 0.12;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = theme.ink;
+  ctx.font = "800 13px ui-sans-serif, system-ui";
+  ctx.fillText(label.toUpperCase(), x+16, y+31);
+
+  const padX = 16;
+  const topY = y + 50;
+  const lineH = (density === "compact") ? 18 : 22;
+
+  // optional Top 1 micro-slot
+  const slotH = (density === "compact") ? 24 : 28;
+  ctx.fillStyle = "rgba(0,0,0,0.04)";
+  roundRect(ctx, x+10, topY, w-20, slotH, 10);
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.48)";
+  ctx.font = "800 10px ui-sans-serif, system-ui";
+  ctx.fillText("TOP 1", x+padX, topY+16);
+
+  const topItem = items[0] || "";
+  ctx.fillStyle = "rgba(0,0,0,0.78)";
+  ctx.font = "600 12px ui-sans-serif, system-ui";
+  wrapText(ctx, topItem, x+padX+40, topY+16, w - padX*2 - 40, lineH, 1);
+
+  // lined writing area
+  const areaY = topY + slotH + 10;
+  const areaH = h - (areaY - y) - 16;
+  const linesCount = Math.floor(areaH / lineH);
+  ctx.strokeStyle = "rgba(0,0,0,0.07)";
+  ctx.lineWidth = 1;
+  for(let i=1;i<=linesCount;i++){
+    const yy = areaY + i*lineH;
+    ctx.beginPath();
+    ctx.moveTo(x+12, yy);
+    ctx.lineTo(x+w-12, yy);
+    ctx.stroke();
+  }
+
+  // items list (remaining)
+  ctx.fillStyle = "rgba(0,0,0,0.78)";
+  ctx.font = "500 13px ui-sans-serif, system-ui";
+  const remaining = items.slice(1);
+  let yy = areaY + lineH - 4;
+  const maxLines = linesCount;
+  let used = 0;
+  for(const item of remaining){
+    if(used >= maxLines) break;
+    // one wrapped line per item for print readability
+    wrapText(ctx, item, x+padX, yy, w - padX*2, lineH, 1);
+    yy += lineH;
+    used++;
+  }
+  if(remaining.length > maxLines){
+    ctx.fillStyle = "rgba(0,0,0,0.40)";
+    ctx.fillText("…", x+w-22, y+h-14);
+  }
+}
+
+function drawPlannerWeekdayGrid(state, {ctx, w, h, scale=1}){
+  const theme = THEMES[state.theme] || THEMES.canopy;
+
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = theme.paper;
+  ctx.fillRect(0,0,w,h);
+
+  const pad = 54;
+  const headerH = 150;
+  const gap = (state.density === "compact") ? 14 : 20;
+
+  // decorative gradient top
+  const g = ctx.createLinearGradient(0,0,0,headerH);
+  g.addColorStop(0, "rgba(46,125,77,0.10)");
+  g.addColorStop(1, "rgba(46,125,77,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,w,headerH);
+
+  // header text
+  ctx.fillStyle = theme.ink;
+  ctx.font = "700 34px ui-sans-serif, system-ui";
+  ctx.fillText(state.title?.trim() || "Weekly Grove Plan", pad, 64);
+
+  const weekLabel = state.weekOf ? `Week of ${fmtDate(state.weekOf)}` : "";
+  ctx.font = "500 16px ui-sans-serif, system-ui";
+  ctx.fillStyle = "rgba(0,0,0,0.62)";
+  if(weekLabel) ctx.fillText(weekLabel, pad, 92);
+
+  // stamp
+  const stampX = w - pad - 240;
+  const stampY = 28;
+  drawSlothStamp(ctx, stampX, stampY, 230, 105, theme);
+
+  const y0 = headerH;
+  const usableH = h - y0 - pad;
+  const usableW = w - pad*2;
+
+  // bottom utilities
+  const bottomH = (state.density === "compact") ? 250 : 290;
+  const gridH = usableH - bottomH - gap;
+
+  const colGap = gap;
+  const colW = Math.floor((usableW - colGap*6) / 7);
+  const gridX = pad;
+  const gridY = y0;
+
+  const days = [
+    {k:"mon", label:"Mon"},
+    {k:"tue", label:"Tue"},
+    {k:"wed", label:"Wed"},
+    {k:"thu", label:"Thu"},
+    {k:"fri", label:"Fri"},
+    {k:"sat", label:"Sat"},
+    {k:"sun", label:"Sun"},
+  ];
+  const parsed = parseWeekdayEntries(state.weekdayEntries || "");
+
+  for(let i=0;i<7;i++){
+    const x = gridX + i*(colW + colGap);
+    const ww = (i===6) ? (pad + usableW - x) : colW; // consume any rounding remainder
+    drawWeekdayColumn(ctx, {x, y:gridY, w:ww, h:gridH, label: days[i].label, items: parsed[days[i].k] || [], theme, density: state.density});
+  }
+
+  // Notes + Habit boxes at bottom
+  const botY = gridY + gridH + gap;
+  const notesW = Math.round(usableW*0.68);
+  const habitsW = usableW - notesW - gap;
+
+  box(ctx, pad, botY, notesW, bottomH, "Notes", theme);
+  box(ctx, pad + notesW + gap, botY, habitsW, bottomH, "Habit Grove", theme);
+
+  const extraNotes = parsed.other.length ? ("\n\n(Weekday entries without a day label)\n" + parsed.other.join("\n")) : "";
+  writeParagraph(ctx, pad, botY, notesW, bottomH, (state.notes || "") + extraNotes, theme, state.density);
+  writeCheckboxList(ctx, pad + notesW + gap, botY, habitsW, bottomH, lines(state.habits), theme, state.density);
 
   // footer
   ctx.fillStyle = "rgba(0,0,0,0.38)";
@@ -484,8 +678,10 @@ function resetAll(){
     title: "",
     theme: "canopy",
     density: "roomy",
+    layout: "sections",
     top3: "1)\n2)\n3)",
     appointments: "",
+    weekdayEntries: "Mon: \nTue: \nWed: \nThu: \nFri: \nSat: \nSun: ",
     meals: "",
     habits: "Water\nMove a little\nOne tiny tidy",
     notes: "",
@@ -547,7 +743,19 @@ function setup(){
   }
 
   // events
-  const inputs = [els.weekOf, els.title, els.theme, els.density, els.top3, els.appointments, els.meals, els.habits, els.notes];
+  const inputs = [
+    els.weekOf,
+    els.title,
+    els.theme,
+    els.density,
+    els.layoutMode,
+    els.top3,
+    els.appointments,
+    els.weekdayEntries,
+    els.meals,
+    els.habits,
+    els.notes,
+  ];
   inputs.forEach(el => el.addEventListener("input", () => { saveLocal(); render(); }));
   els.btnPng.addEventListener("click", downloadPng);
   els.btnPrint.addEventListener("click", printCanvas);

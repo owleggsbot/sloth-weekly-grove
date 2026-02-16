@@ -46,7 +46,7 @@
         <input id="title" type="text" placeholder="e.g., Slow & steady week" maxlength="50" />
       </div>
 
-      <div class="grid2">
+      <div class="grid3">
         <div class="field">
           <label for="theme">Theme</label>
           <select id="theme">
@@ -63,6 +63,14 @@
             <option value="compact">Compact</option>
           </select>
         </div>
+        <div class="field">
+          <label for="layoutMode">Layout</label>
+          <select id="layoutMode">
+            <option value="sections">Sections</option>
+            <option value="weekday">Weekday grid</option>
+          </select>
+          <div class="hint">Weekday grid is best with short entries for print readability.</div>
+        </div>
       </div>
 
       <details class="details" open>
@@ -76,6 +84,12 @@
         <div class="field">
           <label for="appointments">Appointments / time blocks (one per line)</label>
           <textarea id="appointments" rows="4" placeholder="Mon 10:00 — …\nTue — …"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="weekdayEntries">Weekday grid entries (Mon–Sun; one per line)</label>
+          <textarea id="weekdayEntries" rows="5" placeholder="Mon: …\nTue: …\nWed: …"></textarea>
+          <div class="hint">For the Weekday grid layout, start each line with a day label like “Mon:” or “Tuesday —”.</div>
         </div>
 
         <div class="grid2">
