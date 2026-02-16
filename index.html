@@ -46,7 +46,7 @@
         <input id="title" type="text" placeholder="e.g., Slow & steady week" maxlength="50" />
       </div>
 
-      <div class="grid2">
+      <div class="grid3">
         <div class="field">
           <label for="theme">Theme</label>
           <select id="theme">
@@ -62,6 +62,14 @@
             <option value="roomy">Roomy</option>
             <option value="compact">Compact</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="paperSize">Paper size</label>
+          <select id="paperSize">
+            <option value="a4">A4</option>
+            <option value="letter">US Letter</option>
+          </select>
+          <div class="hint">Affects preview + PNG export dimensions.</div>
         </div>
       </div>
 
@@ -103,7 +111,7 @@
         <button id="btnPng" class="btn btn-primary">Download PNG</button>
         <button id="btnPrint" class="btn">Print</button>
       </div>
-      <p class="hint">Export is generated on-device. Works offline once loaded.</p>
+      <p class="hint">Export is generated on-device. Works offline once loaded. Export PNG then print at 100% scale for best results.</p>
 
       <div class="divider"></div>
 
@@ -131,8 +139,8 @@
         <canvas id="planner" width="1240" height="1754" aria-label="Planner preview"></canvas>
       </div>
 
-      <div class="tiny muted">
-        A4-ish preview (1240×1754). For best print quality, export PNG then print the image.
+      <div class="tiny muted" id="previewMeta">
+        A4 preview (1240×1754). Export PNG then print at 100% scale.
       </div>
     </section>
   </main>
