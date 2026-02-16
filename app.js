@@ -466,13 +466,23 @@ function render(){
   drawPlanner(state, {ctx, w: els.canvas.width, h: els.canvas.height, scale:1});
 }
 
-function copyShareLink(){
+async function copyShareLink(){
   const state = getState();
   const token = encodeState(state);
   const url = new URL(location.href);
   url.hash = "s=" + token;
-  navigator.clipboard.writeText(url.toString());
-  toast("Share link copied");
+  const text = url.toString();
+
+  try{
+    if(!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard API unavailable");
+    await navigator.clipboard.writeText(text);
+    toast("Share link copied");
+  }catch(e){
+    // Some browsers (or non-secure contexts / older iOS) may block clipboard writes.
+    // Provide a manual fallback that still lets the user complete the flow.
+    try{ window.prompt("Copy this share link:", text); }catch{}
+    toast("Couldn't copy automatically — link shown for manual copy");
+  }
 }
 
 function downloadPng(){
